@@ -1,0 +1,91 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TARİH</title>
+<style>
+:root{--br:#B49A7C;--be:#E8DDCE;--gr:#D5D5D2;--dk:#454545;--bg:#F4F1EC;--wh:#fff;--tx:#333}
+.dark{--bg:#2b2a28;--wh:#3a3835;--tx:#eee;--be:#4a443c;--gr:#555}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--dk);color:#fff}
+header b{font-size:20px;color:var(--be);margin-right:auto}
+button,select,input{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--gr);background:var(--wh);color:var(--tx)}
+button{cursor:pointer;background:var(--br);color:#fff;border:0}button.s{background:var(--gr);color:#333}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px}nav button.on{background:var(--dk)}
+main{padding:0 16px 40px;max-width:1100px;margin:auto}.card{background:var(--wh);border-radius:16px;padding:16px;margin:10px 0;box-shadow:0 1px 4px #0002}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+svg{width:100%;background:var(--be);border-radius:12px}.tag{font-size:12px;background:var(--be);padding:2px 8px;border-radius:8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal div{padding:8px;text-align:center;border-radius:6px;cursor:pointer;font-size:13px}
+input[type=range]{width:100%}.warn{font-size:13px;opacity:.8}
+</style></head><body>
+<header><b>TARİH</b><span id="who"></span><select id="lang"><option value="en">English</option><option value="kk">Қазақша</option></select><button class="s" id="theme">◐</button><button id="out" class="s"></button></header>
+<div id="app"></div>
+<script src="data.js"></script>
+<script>
+const T={en:{login:'Log in',reg:'Register',email:'Email',pw:'Password',grade:'Grade',map:'World/Steppe Map',khans:'Khans',tribes:'Tribes',quiz:'Memory Test',cal:'Calendar',prog:'Progress',rev:'Review',logout:'Log out',year:'Year',cmp:'Compare A vs B',forgot:'Reset password',code:'Reset code (see server console)',newpw:'New password',apx:'Borders are APPROXIMATE teaching sketches, not exact boundaries.',noact:'No activity',score:'Score',streak:'Streak (days)',done:'Quizzes done',due:'Questions due for review',none:'Nothing due.',saved:'Saved',save:'Save',ev:'Evidence',shez:'Shezhire (genealogy): content not yet added — incomplete section; will not show unverified family trees.',next:'Next',active:'Active in this year',nothing:'No entity in this year in dataset.'},
+kk:{login:'Кіру',reg:'Тіркелу',email:'Пошта',pw:'Құпиясөз',grade:'Сынып',map:'Тарихи карта',khans:'Хандар',tribes:'Тайпалар',quiz:'Жад тесті',cal:'Күнтізбе',prog:'Прогресс',rev:'Қайталау',logout:'Шығу',year:'Жыл',cmp:'A мен B салыстыру',forgot:'Құпиясөзді қалпына келтіру',code:'Код (сервер консолінде)',newpw:'Жаңа құпиясөз',apx:'Шекаралар ТАҒЫЛЫМДЫҚ, шамамен берілген.',noact:'Белсенділік жоқ',score:'Нәтиже',streak:'Қатарынан күн',done:'Өткен тест',due:'Қайталауға арналған сұрақтар',none:'Қайталайтын жоқ.',saved:'Сақталған',save:'Сақтау',ev:'Дереккөз',shez:'Шежіре: мазмұн әлі қосылмаған — толық емес бөлім.',next:'Келесі',active:'Осы жылы',nothing:'Бұл жылға дерек жоқ.'}};
+let S={tok:localStorage.tok,me:null,tab:'map',lang:localStorage.lang||'en',A:1500,B:1200,q:null};
+const t=k=>T[S.lang][k]||k,$=s=>document.querySelector(s),nm=o=>o[S.lang];
+const api=async(p,b,m)=>{const r=await fetch('/api/'+p,{method:b||m==='GET'?(m||'POST'):'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(S.tok||'')},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok)throw j;return j};
+const today=()=>new Date().toISOString().slice(0,10);
+function mark(act){const d=S.me.progress.days;d[today()]=Math.max(d[today()]||0,act);persist()}
+function persist(){api('me',{progress:S.me.progress,grade:S.me.grade,lang:S.lang})}
+$('#theme').onclick=()=>document.body.classList.toggle('dark');
+$('#lang').value=S.lang;$('#lang').onchange=e=>{S.lang=e.target.value;localStorage.lang=S.lang;if(S.me)persist();render()};
+$('#out').onclick=async()=>{try{await api('logout',{})}catch{}delete localStorage.tok;S.tok=null;S.me=null;render()};
+async function load(){if(!S.tok)return render();try{S.me=await api('me',null,'GET');S.lang=S.me.lang;$('#lang').value=S.lang}catch{S.tok=null;delete localStorage.tok}render()}
+function authView(){
+ $('#app').innerHTML=`<main><div class="card" style="max-width:380px;margin:40px auto"><h2>TARİH</h2><input id=e placeholder="${t('email')}" style="width:100%;margin:4px 0"><input id=p type=password placeholder="${t('pw')}" style="width:100%;margin:4px 0">
+ <select id=g style="width:100%;margin:4px 0">${[6,7,8,9,10,11].map(g=>`<option>${g}</option>`)}</select><p id=err style="color:#a33"></p>
+ <button id=li>${t('login')}</button> <button id=rg class=s>${t('reg')}</button><hr><b>${t('forgot')}</b><input id=c placeholder="${t('code')}" style="width:100%;margin:4px 0"><input id=np type=password placeholder="${t('newpw')}" style="width:100%"><button id=rq class=s style="margin-top:6px">1 · Send code</button> <button id=rs class=s>2 · Reset</button></div></main>`;
+ const go=p=>async()=>{try{const r=await api(p,{email:$('#e').value,password:$('#p').value,grade:$('#g').value,lang:S.lang});S.tok=localStorage.tok=r.token;load()}catch(x){$('#err').textContent=x.error}};
+ $('#li').onclick=go('login');$('#rg').onclick=go('register');
+ $('#rq').onclick=()=>api('reset-request',{email:$('#e').value}).then(()=>$('#err').textContent='Code printed in the server console.');
+ $('#rs').onclick=()=>api('reset',{email:$('#e').value,code:$('#c').value,password:$('#np').value}).then(()=>$('#err').textContent='OK').catch(x=>$('#err').textContent=x.error)}
+function act(y){return ENT.filter(e=>y>=e.s&&y<=e.e)}
+function mapSVG(y){const X=lo=>(lo+10)*6,Y=la=>(70-la)*6;
+ return `<svg viewBox="0 0 900 360">${[0,30,60,90,120].map(l=>`<line x1="${X(l)}" x2="${X(l)}" y1="0" y2="360" stroke="#0001"/>`).join('')}`+act(y).sort((a,b)=>b.p.length-a.p.length).map(e=>`<polygon class="pg" data-id="${e.id}" points="${e.p.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="${e.c}" fill-opacity=".55" stroke="#333" stroke-dasharray="6 4"><title>${nm(e)}</title></polygon>`).join('')+`<text x="10" y="350" font-size="14" fill="#333">${y<0?-y+' BCE':y+' CE'}</text></svg>`}
+const yr=v=>v<0?-v+' BCE':v+' CE';
+function mapView(){
+ const m=document.createElement('div');
+ m.innerHTML=`<div class=card><p class=warn>⚠ ${t('apx')}</p>${t('year')}: <b id=yl></b><input type=range id=ys min=-700 max=1900 step=10 value=${S.A}>
+ <div class=grid><div><div id=mA></div></div><div><b>B: <span id=yb></span></b><input type=range id=yb2 min=-700 max=1900 step=10 value=${S.B}><div id=mB></div></div></div>
+ <div id=info class=card></div></div>`;
+ const up=()=>{$('#yl').textContent=yr(S.A);$('#yb').textContent=yr(S.B);
+  const mk=(y)=>mapSVG(y)+`<div class=warn>${t('active')}: ${act(y).map(e=>nm(e)).join(', ')||t('nothing')}</div>`;
+  $('#mA').innerHTML=mk(S.A);$('#mB').innerHTML=mk(S.B);
+  const a=act(S.A).map(e=>e.id),b=act(S.B).map(e=>e.id);
+  $('#info').innerHTML=`<b>${t('cmp')}</b><br>A→B: +${ENT.filter(e=>b.includes(e.id)&&!a.includes(e.id)).map(nm).join(', ')||'—'} / −${ENT.filter(e=>a.includes(e.id)&&!b.includes(e.id)).map(nm).join(', ')||'—'}`;
+  document.querySelectorAll('.pg').forEach(p=>p.onclick=()=>{const e=ENT.find(x=>x.id===p.dataset.id);$('#info').innerHTML=`<b>${nm(e)}</b> <span class=tag>${e.type}</span><br>${yr(e.s)} – ${yr(e.e)} (approx.)<br>${t('ev')}: ${e.ev}<br><button id=sv>${t('save')}</button>`;$('#sv').onclick=()=>{const s=S.me.progress.saved;if(!s.includes(e.id))s.push(e.id);mark(1);persist()}})};
+ setTimeout(()=>{up();$('#ys').oninput=e=>{S.A=+e.target.value;up()};$('#yb2').oninput=e=>{S.B=+e.target.value;up()};mark(1)});return m}
+function listView(arr,show){const d=document.createElement('div');d.innerHTML=arr.map(show).join('');return d}
+function quizView(){
+ const d=document.createElement('div'),P=S.me.progress;
+ if(!S.q){const pool=Q.map((q,i)=>i);const due=pool.filter(i=>P.wrong[i]&&P.wrong[i].next<=Date.now());
+  const order=[...due,...pool.filter(i=>!due.includes(i))].filter(i=>Q[i].g<=S.me.grade+1);S.q={i:0,s:0,ord:order.length?order:pool,done:false}}
+ const q=S.q;
+ if(q.i>=q.ord.length){if(!q.done){q.done=true;P.scores.push({d:today(),s:q.s,n:q.ord.length});mark(q.s/q.ord.length>=.8?4:3);persist()}
+  d.innerHTML=`<div class=card><h3>${t('score')}: ${q.s}/${q.ord.length}</h3><button id=rt>OK</button></div>`;setTimeout(()=>$('#rt').onclick=()=>{S.q=null;render()});return d}
+ const qi=q.ord[q.i],Qs=Q[qi];
+ d.innerHTML=`<div class=card><b>${q.i+1}/${q.ord.length}</b><p>${nm(Qs)}</p>${Qs.o.map((o,k)=>`<button class="s o" data-k=${k} style="display:block;margin:6px 0;width:100%;text-align:left">${o}</button>`).join('')}<p id=fb></p></div>`;
+ setTimeout(()=>document.querySelectorAll('.o').forEach(b=>b.onclick=()=>{const ok=+b.dataset.k===Qs.a;
+  if(ok){q.s++;if(P.wrong[qi]){P.wrong[qi].step++;P.wrong[qi].next=Date.now()+[1,3,7,14,30][Math.min(P.wrong[qi].step,4)]*864e5}}
+  else P.wrong[qi]={step:0,next:Date.now()+864e5};
+  document.querySelectorAll('.o').forEach(x=>x.disabled=true);
+  $('#fb').innerHTML=(ok?'✅ ':'❌ ')+Qs.x+`<br><button id=nx>${t('next')}</button>`;$('#nx').onclick=()=>{q.i++;persist();render()}}));return d}
+function calView(){const P=S.me.progress,n=new Date(),dim=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();
+ const sh=['#E8DDCE','#D5D5D2','#B49A7C','#8c6d46','#454545'];let h='';
+ for(let i=1;i<=dim;i++){const k=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;const a=P.days[k]||0;h+=`<div data-k=${k} style="background:${sh[a]};color:${a>2?'#fff':'#333'}">${i}</div>`}
+ const d=document.createElement('div');d.innerHTML=`<div class=card><div class=cal>${h}</div><p id=cd class=warn>${t('noact')} (0–4)</p></div>`;
+ setTimeout(()=>d.querySelectorAll('.cal div').forEach(x=>x.onclick=()=>{$('#cd').textContent=x.dataset.k+': level '+(P.days[x.dataset.k]||0)+' — '+P.scores.filter(s=>s.d===x.dataset.k).map(s=>s.s+'/'+s.n).join(', ')}));return d}
+function progView(){const P=S.me.progress;let st=0,dt=new Date();while(P.days[dt.toISOString().slice(0,10)]){st++;dt.setDate(dt.getDate()-1)}
+ const due=Object.keys(P.wrong).filter(i=>P.wrong[i].next<=Date.now()).length;const d=document.createElement('div');
+ d.innerHTML=`<div class=card>${t('streak')}: <b>${st}</b><br>${t('done')}: <b>${P.scores.length}</b><br>${t('due')}: <b>${due}</b><br>${t('saved')}: ${P.saved.map(id=>nm(ENT.find(e=>e.id===id)||{en:id,kk:id})).join(', ')||'—'}<br>${P.scores.slice(-5).map(s=>`${s.d}: ${s.s}/${s.n}`).join('<br>')}</div>`;return d}
+function render(){
+ $('#out').textContent=t('logout');$('#out').style.display=S.me?'':'none';$('#who').textContent=S.me?S.me.email+' · '+t('grade')+' '+S.me.grade:'';
+ if(!S.me)return authView();
+ const tabs=['map','khans','tribes','quiz','cal','prog'];
+ $('#app').innerHTML=`<nav>${tabs.map(k=>`<button class="${S.tab===k?'on':''}" data-t=${k}>${t(k)}</button>`).join('')}</nav><main id=mn></main>`;
+ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;S.q=null;render()});
+ const v={map:mapView,quiz:quizView,cal:calView,prog:progView,
+  khans:()=>listView(KHANS,k=>`<div class=card><b>${nm(k)}</b> <span class=tag>${k.d}</span><p>${k.note}</p></div>`),
+  tribes:()=>{const d=listView(ENT.filter(e=>e.type==='tribe'),e=>`<div class=card><b>${nm(e)}</b> <span class=tag>${yr(e.s)} – ${yr(e.e)}</span><p>${t('ev')}: ${e.ev}</p></div>`);d.innerHTML+=`<div class=card><b>Shezhire</b><p>${t('shez')}</p></div>`;return d}}[S.tab]();
+ $('#mn').appendChild(v)}
+load();
+</script></body></html>
